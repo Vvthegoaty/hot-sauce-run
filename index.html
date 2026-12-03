@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Hot Sauce Run</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud, sunny street-festival arcade game for kids and Sharks alike.
+   IDEA: a hot sauce bottle sprinting down a market street on festival night.
+   PICTURE: the 3D street itself fills the screen; HUD and menus float over it.
+   COLOUR and TYPE: sunset orange sky, chili red, Heat Ladder yellow/purple/brown/black; Anton + Inter.
+   LAYOUT: full-screen canvas, score top-left, buttons top-right, centered menu card. */
+:root{color-scheme:light;--ink:#1C1410;--cream:#FFF6E9;--red:#D7263D;--yel:#F2C14E}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#3a1d14;touch-action:none;-webkit-user-select:none;user-select:none}
+body{font:16px/1.4 Inter,system-ui,sans-serif;color:var(--ink)}
+#sky{position:fixed;inset:0;background:linear-gradient(#7a2e1d 0%,#d9572b 38%,#ffb26b 62%,#ffd9a8 100%)}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:max(12px,env(safe-area-inset-top)) 14px 0;pointer-events:none}
+.score{font:400 clamp(30px,6vw,46px)/1 Anton,Impact,sans-serif;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.pep{display:flex;align-items:center;gap:6px;margin-top:4px;font-weight:800;font-size:18px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.btns{display:flex;gap:8px;pointer-events:auto}
+.ib{width:44px;height:44px;border-radius:12px;border:0;background:rgba(28,20,16,.55);color:#fff;font:800 18px Inter,sans-serif;cursor:pointer;display:grid;place-items:center}
+.ib:focus-visible,.big:focus-visible,.pick:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#power{position:fixed;top:max(70px,calc(env(safe-area-inset-top) + 58px));left:50%;transform:translateX(-50%);background:rgba(28,20,16,.7);color:#fff;border-radius:12px;padding:8px 14px;min-width:180px;text-align:center;font-weight:800;font-size:14px;display:none}
+#power .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.25);margin-top:6px;overflow:hidden}
+#power .bar i{display:block;height:100%;background:var(--yel);width:100%}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+.ov{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(28,10,6,.35);overflow:auto}
+.ov[hidden]{display:none}
+.card{background:var(--cream);border-radius:20px;padding:clamp(18px,4vw,30px);width:min(520px,100%);box-shadow:0 18px 50px rgba(0,0,0,.35);text-align:center}
+.kick{font-weight:800;font-size:13px;color:#7A3E12}
+h1{font:400 clamp(44px,11vw,72px)/.95 Anton,Impact,sans-serif;text-transform:uppercase;margin:6px 0 4px;color:var(--red);text-wrap:balance}
+h2{font:400 clamp(34px,8vw,52px)/1 Anton,Impact,sans-serif;text-transform:uppercase;margin:0 0 8px;color:var(--red)}
+.sub{margin:0 0 14px;font-weight:500}
+.picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0 14px}
+.pick{border:3px solid transparent;border-radius:14px;background:#fff;padding:10px 4px 8px;cursor:pointer;font:700 12px/1.2 Inter,sans-serif;color:var(--ink);min-height:44px}
+.pick[aria-pressed=true]{border-color:var(--ink)}
+.pick svg{display:block;margin:0 auto 6px}
+.pick small{display:block;font-weight:500;color:#5A4A3E;margin-top:2px}
+.big{border:0;border-radius:14px;background:var(--red);color:#fff;font:400 28px/1 Anton,Impact,sans-serif;text-transform:uppercase;padding:14px 34px;cursor:pointer;min-height:54px;box-shadow:0 5px 0 #8f1424}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #8f1424}
+.alt{background:none;border:0;color:#7A3E12;font:700 15px Inter,sans-serif;padding:12px;cursor:pointer;text-decoration:underline;min-height:44px}
+.howto{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;text-align:left;font-size:13px;margin:14px 0 0;padding:12px 14px;background:#fff;border-radius:12px}
+.howto b{display:block;font-size:12px;color:#7A3E12}
+.stats{display:flex;justify-content:center;gap:22px;margin:6px 0 16px}
+.stats div{font-size:13px;font-weight:700;color:#5A4A3E}
+.stats strong{display:block;font:400 34px/1.1 Anton,Impact,sans-serif;color:var(--ink)}
+.foot{font-size:13px;color:#5A4A3E;margin-top:10px}
+.who{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:10px 14px;margin:0 0 12px;text-align:left;font-weight:700}
+.who small{display:block;font-weight:500;color:#5A4A3E}
+.chip{border:2px solid var(--ink);background:var(--yel);border-radius:10px;font:800 14px Inter,sans-serif;padding:8px 12px;min-height:44px;cursor:pointer;color:var(--ink)}
+label.f{display:block;text-align:left;font-weight:700;font-size:14px;margin:10px 0 6px}
+input.t{width:100%;font:500 16px Inter,sans-serif;padding:12px 14px;border:2px solid #c9b9a6;border-radius:12px;background:#fff;color:var(--ink)}
+input.t:focus{outline:3px solid var(--yel);border-color:var(--ink)}
+.err{color:#b3122b;font-size:13px;font-weight:700;min-height:18px;margin:6px 0 4px;text-align:left}
+.rw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;text-align:left;background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.rw b{font-size:16px}.rw small{color:#5A4A3E;font-weight:600}
+.rw .bar{grid-column:1/-1;height:6px;border-radius:3px;background:#efe3d3;overflow:hidden}.rw .bar i{display:block;height:100%;background:var(--red)}
+.rw button{border:0;border-radius:10px;background:var(--red);color:#fff;font:800 14px Inter,sans-serif;padding:10px 14px;min-height:44px;cursor:pointer}
+.rw button:disabled{background:#cdbfae;cursor:not-allowed}
+.coupon{border:3px dashed var(--ink);border-radius:16px;background:#fff;padding:16px;margin:6px 0 10px}
+.coupon .code{font:400 34px/1.1 Anton,Impact,sans-serif;letter-spacing:.06em;margin:6px 0}
+.coupon.used{opacity:.55}.coupon.used .code{text-decoration:line-through}
+.clist{max-height:40vh;overflow:auto;margin-top:6px}
+.note{font-size:12px;color:#5A4A3E;margin-top:10px}
+.res{border-radius:14px;padding:14px;margin:10px 0;text-align:left;font-weight:700}
+.res.ok{background:#e5f4e4;border:2px solid #2f6b2e}.res.bad{background:#fbebeb;border:2px solid #b3122b}.res.warn{background:#f9eeda;border:2px solid #9a6200}
+.res big{display:block;font:400 28px/1.1 Anton,Impact,sans-serif;text-transform:uppercase}
+.grid2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.grid2 div{background:#fff;border-radius:12px;padding:10px;font-size:12px;font-weight:700;color:#5A4A3E}
+.grid2 strong{display:block;font:400 26px/1.1 Anton,Impact,sans-serif;color:var(--ink)}
+.row{display:flex;gap:8px}.row .t{flex:1}
+.row button{border:0;border-radius:12px;background:var(--ink);color:#fff;font:800 15px Inter,sans-serif;padding:0 18px;min-height:48px;cursor:pointer}
+.log{max-height:28vh;overflow:auto;text-align:left;font-size:13px}
+.log div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #e6d9c8}
+.log span:last-child{white-space:nowrap;font-weight:700}
+@media(max-width:430px){.picks{grid-template-columns:repeat(2,minmax(0,1fr))}.howto{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#flash{transition:none}}
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<canvas id="game" aria-label="Hot Sauce Run game"></canvas>
+
+<div class="hud" id="hud" hidden>
+  <div>
+    <div class="score" id="score">0</div>
+    <div class="pep"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M5 14c2-6 8-9 13-8-1 6-6 12-13 12-2 0-2-2 0-4z" fill="#D7263D" stroke="#fff" stroke-width="1.5"/><path d="M17 6c0-2 1-3 3-4" stroke="#3B7A3A" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg><span id="peps">0</span></div>
+  </div>
+  <div class="btns">
+    <button class="ib" id="mute" aria-label="Sound on or off">♪</button>
+    <button class="ib" id="pause" aria-label="Pause">II</button>
+  </div>
+</div>
+<div id="power"><span id="pname"></span><div class="bar"><i id="pbar"></i></div></div>
+<div id="flash"></div>
+
+<div class="ov" id="menu">
+  <div class="card">
+    <div class="kick">Heat Ladder Hot Sauce · by Noah &amp; Victor</div>
+    <h1>Hot Sauce Run</h1>
+    <p class="sub">Pick your bottle, dodge the trucks, grab the peppers.</p>
+    <div class="who" id="who" hidden><div><span id="wname"></span><small><span id="wcred">0</span> pepper credits</small></div><button class="chip" id="openRewards">Rewards</button></div>
+    <div class="picks" id="picks"></div>
+    <button class="big" id="play">Play</button>
+    <div class="howto">
+      <div><b>Computer</b>Arrow keys or WASD. Up = jump, Down = slide. P = pause.</div>
+      <div><b>Phone</b>Swipe left, right, up to jump, down to slide.</div>
+      <div><b>Peppers</b>10 points each, plus 1 pepper credit you can trade for hot sauce deals.</div>
+      <div><b>Sauce powers</b>Grab glowing bottles: Verity shield, Victor magnet, Zappy super jump, Noah blaze.</div>
+    </div>
+    <div class="foot" id="loading">Loading the street…</div>
+    <button class="alt" id="sellerLink">Seller login</button>
+  </div>
+</div>
+
+<div class="ov" id="over" hidden>
+  <div class="card">
+    <h2 id="otitle">Crashed!</h2>
+    <div class="stats">
+      <div><strong id="fscore">0</strong>Score</div>
+      <div><strong id="fbest">0</strong>Best</div>
+      <div><strong id="fpeps">0</strong>Peppers</div>
+    </div>
+    <p class="sub" id="earned"></p>
+    <button class="big" id="again">Run again</button><br>
+    <button class="alt" id="overRewards">See rewards</button>
+    <button class="alt" id="change">Change bottle</button>
+    <div class="foot">Try every level of the Heat Ladder: Verity, Victor, Zappy Bappy and Noah.</div>
+  </div>
+</div>
+
+<div class="ov" id="signup" hidden>
+  <div class="card">
+    <div class="kick">Heat Ladder Hot Sauce · by Noah &amp; Victor</div>
+    <h2>Create your player</h2>
+    <p class="sub">Your pepper credits are saved to your player on this device. Trade them for hot sauce deals.</p>
+    <form id="sform" novalidate>
+      <label class="f" for="nick">Player name</label>
+      <input class="t" id="nick" maxlength="14" autocomplete="nickname" placeholder="Like SpicyVic">
+      <div class="err" id="serr"></div>
+      <button class="big" type="submit">Start running</button>
+    </form>
+    <div class="note">Use a nickname, not your real full name. We don't collect emails or personal info.</div>
+  </div>
+</div>
+
+<div class="ov" id="rewards" hidden>
+  <div class="card">
+    <h2>Rewards</h2>
+    <p class="sub">You have <strong id="rcred">0</strong> pepper credits. Every pepper you grab = 1 credit.</p>
+    <div id="rlist"></div>
+    <div id="clist" class="clist"></div>
+    <button class="big" id="rclose">Back</button>
+    <div class="note">Show a coupon to Noah or Victor when you buy Heat Ladder Hot Sauce. One coupon per bottle.</div>
+  </div>
+</div>
+
+<div class="ov" id="coupon" hidden>
+  <div class="card">
+    <h2>Your coupon</h2>
+    <div class="coupon" id="cbox"></div>
+    <button class="chip" id="ccopy" style="margin-bottom:8px">Copy code</button>
+    <div class="err" id="cmsg" style="text-align:center;color:#2f6b2e" aria-live="polite"></div>
+    <div class="res warn" style="text-align:left;font-weight:600"><strong>Save this code!</strong> Copy it or write it down. When you want to use it, show the code to Victor or Noah when you buy Heat Ladder Hot Sauce. Each code works one time only.</div>
+    <button class="big" id="cdone">Done</button><br>
+  </div>
+</div>
+
+<div class="ov" id="slogin" hidden>
+  <div class="card">
+    <h2>Seller login</h2>
+    <p class="sub">For Noah and Victor only.</p>
+    <form id="lform" novalidate>
+      <label class="f" for="pin">Secret code</label>
+      <input class="t" id="pin" type="password" autocomplete="off">
+      <div class="err" id="lerr"></div>
+      <button class="big" type="submit">Unlock</button>
+    </form>
+    <button class="alt" id="lback">Back</button>
+  </div>
+</div>
+
+<div class="ov" id="seller" hidden>
+  <div class="card">
+    <h2>Coupon checker</h2>
+    <form id="vform" class="row" novalidate>
+      <label class="f" for="vcode" style="position:absolute;left:-9999px">Coupon code</label>
+      <input class="t" id="vcode" placeholder="HL-XXXX-XXXX" autocomplete="off" autocapitalize="characters">
+      <button type="submit">Check</button>
+    </form>
+    <div id="vres"></div>
+    <div class="grid2">
+      <div><strong id="sCount">0</strong>Coupons used</div>
+      <div><strong id="sLost">$0</strong>Money lost</div>
+      <div><strong id="sFree">0</strong>Free bottles</div>
+    </div>
+    <p class="note" id="sNote" style="text-align:left;margin-top:0"></p>
+    <div class="log" id="slog"></div>
+    <p class="note" id="sStore"></p>
+    <button class="big" id="sclose">Lock</button>
+  </div>
+</div>
+
+<div class="ov" id="paused" hidden>
+  <div class="card"><h2>Paused</h2><button class="big" id="resume">Resume</button><br><button class="alt" id="quit">Quit to menu</button></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="document.getElementById('loading').textContent='The 3D engine could not load. Check your internet connection and reload.'"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+if (!window.THREE) { $('loading').textContent = 'The 3D engine could not load. Check your internet connection and reload.'; throw new Error('no three'); }
+$('loading').textContent = 'Tip: the game gets faster the longer you run.';
+
+const SAUCES = [
+  { name: 'Verity', lv: 'Level 0', body: 0xF2C14E, cap: 0x1C1410, hex: '#F2C14E', power: 'Verity Shield', pdesc: 'shield' },
+  { name: 'Victor', lv: 'Level 1', body: 0x6D28D9, cap: 0xFFFFFF, hex: '#6D28D9', power: 'Victor Magnet', pdesc: 'magnet' },
+  { name: 'Zappy Bappy', lv: 'Level 2', body: 0x8A4B2A, cap: 0xFFFFFF, hex: '#8A4B2A', power: 'Zappy Super Jump', pdesc: 'jump' },
+  { name: 'Noah', lv: 'Level 3', body: 0x2a1d17, cap: 0xD7263D, hex: '#2a1d17', power: 'Noah Blaze', pdesc: 'blaze' },
+];
+let pick = 0;
+try { pick = +localStorage.getItem('hsr-pick') || 0; } catch (e) {}
+let best = 0;
+try { best = +localStorage.getItem('hsr-best') || 0; } catch (e) {}
+
+$('picks').innerHTML = SAUCES.map((s, i) => `<button class="pick" data-i="${i}" aria-pressed="${i === pick}">
+  <svg width="30" height="50" viewBox="0 0 30 50" aria-hidden="true"><rect x="11" y="2" width="8" height="7" rx="2" fill="#${s.cap.toString(16).padStart(6, '0')}" stroke="#1C1410"/><path d="M12 9h6v8l7 6v24H5V23l7-6z" fill="${s.hex}" stroke="#1C1410" stroke-width="1.5"/><rect x="5" y="30" width="20" height="9" fill="#FFF6E9"/><circle cx="11" cy="26" r="2" fill="#fff"/><circle cx="19" cy="26" r="2" fill="#fff"/></svg>
+  ${s.name}<small>${s.lv}</small></button>`).join('');
+$('picks').addEventListener('click', e => {
+  const b = e.target.closest('.pick'); if (!b) return;
+  pick = +b.dataset.i;
+  document.querySelectorAll('.pick').forEach(x => x.setAttribute('aria-pressed', x === b));
+  try { localStorage.setItem('hsr-pick', pick); } catch (e) {}
+  buildPlayer();
+});
+
+// ---------- player profile + rewards (saved on this device) ----------
+const REWARDS = [
+  { id: 'r1', ch: 'A', cost: 300, value: 1, title: '$1 off a bottle', short: '$1 OFF' },
+  { id: 'r3', ch: 'B', cost: 900, value: 3, title: '$3 off a bottle', short: '$3 OFF' },
+  { id: 'free', ch: 'F', cost: 2000, value: 6, title: 'Free bottle of Heat Ladder', short: 'FREE BOTTLE' },
+];
+const BOTTLE_COST = 2.84;
+const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function fnv(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
+const SALT = 'heat-ladder-noah-victor-7Q';
+const check2 = body => { const h = fnv(SALT + body); return ALPHA[h % 32] + ALPHA[(h >>> 5) % 32]; };
+function makeCode(r) {
+  let body = r.ch; for (let i = 0; i < 5; i++) body += ALPHA[Math.random() * 32 | 0];
+  const full = body + check2(body);
+  return 'HL-' + full.slice(0, 4) + '-' + full.slice(4);
+}
+function readCode(raw) {
+  const m = String(raw).toUpperCase().replace(/[^A-Z0-9]/g, '').match(/^HL([A-Z0-9]{8})$/);
+  if (!m) return null;
+  const body = m[1].slice(0, 6), chk = m[1].slice(6);
+  const r = REWARDS.find(x => x.ch === body[0]);
+  if (!r || check2(body) !== chk) return null;
+  return { code: 'HL-' + m[1].slice(0, 4) + '-' + m[1].slice(4), r };
+}
+let prof = null;
+try { prof = JSON.parse(localStorage.getItem('hsr-profile') || 'null'); } catch (e) {}
+if (prof && (typeof prof.name !== 'string' || !Array.isArray(prof.coupons))) prof = null;
+const saveProf = () => { try { localStorage.setItem('hsr-profile', JSON.stringify(prof)); } catch (e) {} };
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function showWho() {
+  $('who').hidden = !prof;
+  if (prof) { $('wname').textContent = 'Hi, ' + prof.name; $('wcred').textContent = prof.credits; }
+}
+showWho();
+const BAD = /(fuck|shit|bitch|dick|porn|nigg|fag)/i;
+$('sform').addEventListener('submit', e => {
+  e.preventDefault();
+  const n = $('nick').value.trim();
+  if (n.length < 2) return void ($('serr').textContent = 'Use at least 2 letters.');
+  if (!/^[A-Za-z0-9 _-]+$/.test(n)) return void ($('serr').textContent = 'Use letters, numbers, spaces, - or _ only.');
+  if (BAD.test(n)) return void ($('serr').textContent = 'Pick a school-friendly name.');
+  if (/@/.test(n)) return void ($('serr').textContent = 'Nickname only, please.');
+  prof = { name: n, credits: 0, coupons: [] }; saveProf(); showWho();
+  $('signup').hidden = true; startGame();
+});
+
+let backTo = 'menu';
+function openRewards(from) {
+  backTo = from; $('menu').hidden = true; $('over').hidden = true; renderRewards(); $('rewards').hidden = false;
+}
+function renderRewards() {
+  $('rcred').textContent = prof ? prof.credits : 0;
+  const c = prof ? prof.credits : 0;
+  $('rlist').innerHTML = REWARDS.map(r => `<div class="rw"><div><b>${r.title}</b><br><small>${r.cost} pepper credits</small></div>
+    <button data-r="${r.id}" ${c >= r.cost ? '' : 'disabled'}>${c >= r.cost ? 'Redeem' : (r.cost - c) + ' to go'}</button>
+    <div class="bar"><i style="width:${Math.min(100, c / r.cost * 100)}%"></i></div></div>`).join('');
+  const list = prof ? prof.coupons.slice().reverse() : [];
+  $('clist').innerHTML = list.length ? '<label class="f">Your coupons</label>' + list.map(k => `<button class="rw" data-c="${esc(k.code)}" style="width:100%;border:0;cursor:pointer;font:inherit;color:inherit"><div><b>${esc(k.short)}</b><br><small>${esc(k.code)}</small></div><small>Tap to show</small></button>`).join('') : '';
+}
+$('rlist').addEventListener('click', e => {
+  const b = e.target.closest('button[data-r]'); if (!b || !prof) return;
+  const r = REWARDS.find(x => x.id === b.dataset.r); if (!r || prof.credits < r.cost) return;
+  const k = { code: makeCode(r), short: r.short, title: r.title, used: false, at: Date.now() };
+  prof.credits -= r.cost; prof.coupons.push(k); saveProf(); showWho(); renderRewards(); showCoupon(k.code);
+});
+$('clist').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) showCoupon(b.dataset.c); });
+let shownCode = '';
+function showCoupon(code) {
+  const k = prof.coupons.find(x => x.code === code); if (!k) return;
+  shownCode = k.code; $('cmsg').textContent = '';
+  $('cbox').className = 'coupon';
+  $('cbox').innerHTML = `<div class="kick">Heat Ladder Hot Sauce</div><div class="code">${esc(k.short)}</div><div><strong>${esc(k.code)}</strong></div><small>${esc(prof.name)} · Good for one bottle, one time</small>`;
+  $('rewards').hidden = true; $('coupon').hidden = false;
+}
+
+$('ccopy').addEventListener('click', async () => {
+  let ok = false;
+  try { await navigator.clipboard.writeText(shownCode); ok = true; } catch (e) {
+    try { const t = document.createElement('textarea'); t.value = shownCode; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch (e2) {}
+  }
+  $('cmsg').style.color = ok ? '#2f6b2e' : '#b3122b';
+  $('cmsg').textContent = ok ? 'Copied! Paste it somewhere safe, like your notes app.' : "Couldn't copy here. Write the code down or take a screenshot.";
+});
+
+// ---------- seller mode ----------
+const PIN_HASH = 3994571636;
+let sdb = null, ledger = [], unsub = null, pendingRedeem = null;
+const money = n => '$' + n.toFixed(2).replace(/\.00$/, '');
+function loadLocalLedger() { try { const a = JSON.parse(localStorage.getItem('hsr-ledger') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function renderLedger() {
+  const rows = ledger.slice().sort((a, b) => b.at - a.at);
+  const lost = rows.reduce((t, x) => t + (+x.value || 0), 0);
+  const free = rows.filter(x => x.value === 6).length;
+  $('sCount').textContent = rows.length; $('sLost').textContent = money(lost); $('sFree').textContent = free;
+  $('sNote').textContent = rows.length ? `That's sales money you gave up. The ${free} free bottle${free === 1 ? '' : 's'} also cost you about ${money(free * BOTTLE_COST)} in ingredients.` : 'No coupons used yet.';
+  $('slog').innerHTML = rows.slice(0, 50).map(x => `<div><span>${esc(x.code)} · ${esc(x.short)}<br><small>${esc(new Date(+x.at).toLocaleString())}</small></span><span>-${money(+x.value || 0)}</span></div>`).join('');
+}
+async function openSeller() {
+  $('slogin').hidden = true; $('seller').hidden = false; $('vres').innerHTML = ''; $('vcode').value = ''; $('vcode').focus();
+  ledger = loadLocalLedger(); renderLedger();
+  $('sStore').textContent = 'Connecting to your saved data…';
+  try { sdb = window.claude && await claude.use('db'); } catch (e) { sdb = null; }
+  if (!sdb) { $('sStore').textContent = 'Saved on this device only. Open the game while signed in to Claude to sync between your devices.'; return; }
+  const timer = setTimeout(() => { $('sStore').textContent = 'Saved data can\'t be reached yet. Check your internet.'; }, 10000);
+  if (!unsub) unsub = sdb.collection('redeemed').onSnapshot(snap => {
+    if (!snap.metadata.fromCache) { clearTimeout(timer); $('sStore').textContent = 'Saved to your Claude account. Noah sees the same list if you share the game with him as an Editor.'; }
+    ledger = snap.docs.map(d => d.data()); renderLedger();
+  }, () => { clearTimeout(timer); sdb = null; ledger = loadLocalLedger(); renderLedger(); $('sStore').textContent = 'Saved on this device only (your account storage is not available here).'; });
+}
+function showResult(cls, title, text, btn) {
+  $('vres').innerHTML = `<div class="res ${cls}"><big>${esc(title)}</big>${esc(text)}${btn ? '<br><button class="big" id="doRedeem" style="margin-top:10px;font-size:20px;padding:10px 20px">Redeem now</button>' : ''}</div>`;
+  if (btn) $('doRedeem').addEventListener('click', redeemNow);
+}
+$('vform').addEventListener('submit', async e => {
+  e.preventDefault(); pendingRedeem = null;
+  const raw = $('vcode').value.trim(); if (!raw) return;
+  const c = readCode(raw);
+  if (!c) return showResult('bad', 'Fake code', 'This is not a real Heat Ladder coupon. Check for typos, then say no.');
+  let used = ledger.find(x => x.code === c.code);
+  if (!used && sdb) { try { const d = await sdb.collection('redeemed').doc(c.code).get(); if (d.exists) used = d.data(); } catch (e) {} }
+  if (used) return showResult('warn', 'Already used', `Real coupon (${c.r.short}), but it was redeemed on ${new Date(+used.at).toLocaleString()}. Don't accept it again.`);
+  pendingRedeem = c;
+  showResult('ok', 'Real · ' + c.r.short, `${c.code} is real and has not been used. Tap Redeem when you give the discount.`, true);
+});
+async function redeemNow() {
+  const c = pendingRedeem; if (!c) return; pendingRedeem = null;
+  const row = { code: c.code, short: c.r.short, value: c.r.value, at: Date.now() };
+  try {
+    if (sdb) await sdb.collection('redeemed').doc(c.code).set(row);
+    else { ledger.push(row); localStorage.setItem('hsr-ledger', JSON.stringify(ledger)); renderLedger(); }
+    showResult('ok', 'Redeemed', `${c.code} · ${c.r.short}. Saved. It can't be used again.`);
+    $('vcode').value = '';
+  } catch (e) { showResult('bad', 'Not saved', 'Something went wrong saving this. Try again.'); pendingRedeem = c; }
+}
+$('sellerLink').addEventListener('click', () => { $('menu').hidden = true; $('slogin').hidden = false; $('pin').value = ''; $('lerr').textContent = ''; $('pin').focus(); });
+$('lback').addEventListener('click', () => { $('slogin').hidden = true; $('menu').hidden = false; });
+$('lform').addEventListener('submit', e => {
+  e.preventDefault();
+  if (fnv('pin:' + $('pin').value.trim().toUpperCase()) === PIN_HASH) openSeller();
+  else $('lerr').textContent = 'Wrong code.';
+});
+$('sclose').addEventListener('click', () => { $('seller').hidden = true; $('menu').hidden = false; $('vres').innerHTML = ''; });
+$('cdone').addEventListener('click', () => { $('coupon').hidden = true; renderRewards(); $('rewards').hidden = false; });
+$('openRewards').addEventListener('click', () => openRewards('menu'));
+$('overRewards').addEventListener('click', () => openRewards('over'));
+$('rclose').addEventListener('click', () => { $('rewards').hidden = true; $(backTo).hidden = false; showWho(); });
+
+// ---------- three.js setup ----------
+const canvas = $('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xffc58d, 45, 115);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
+scene.add(new THREE.HemisphereLight(0xfff1dd, 0x7a3a22, 0.95));
+const sun = new THREE.DirectionalLight(0xffe2c0, 0.75); sun.position.set(-6, 12, 8); scene.add(sun);
+
+const gc = {}, mc = {};
+const G = (k, f) => gc[k] || (gc[k] = f());
+const mat = c => mc[c] || (mc[c] = new THREE.MeshPhongMaterial({ color: c, flatShading: true, shininess: 25 }));
+const box = (w, h, d, c) => new THREE.Mesh(G(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)), mat(c));
+const cyl = (t, b, h, c, s = 12) => new THREE.Mesh(G(`c${t},${b},${h},${s}`, () => new THREE.CylinderGeometry(t, b, h, s)), mat(c));
+const sph = (r, c) => new THREE.Mesh(G(`s${r}`, () => new THREE.SphereGeometry(r, 10, 8)), mat(c));
+const at = (m, x, y, z) => (m.position.set(x, y, z), m);
+
+function canvasTex(w, h, draw, rx = 1, ry = 1) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+  return t;
+}
+
+// ground: three lanes
+const roadTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#4a3328'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .12})`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+  g.fillStyle = '#F2C14E';
+  [w / 3, 2 * w / 3].forEach(x => g.fillRect(x - 3, 20, 6, 110));
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 8, h); g.fillRect(w - 8, 0, 8, h);
+}, 1, 48);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(9, 240), new THREE.MeshLambertMaterial({ map: roadTex }));
+road.rotation.x = -Math.PI / 2; road.position.z = -100; scene.add(road);
+const walkTex = canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = '#e8b98a'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#c98e5f'; g.lineWidth = 4;
+  g.strokeRect(0, 0, w / 2, h / 2); g.strokeRect(w / 2, h / 2, w / 2, h / 2); g.strokeRect(w / 2, 0, w / 2, h / 2); g.strokeRect(0, h / 2, w / 2, h / 2);
+}, 2, 80);
+[-1, 1].forEach(s => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(4, 240), new THREE.MeshLambertMaterial({ map: walkTex }));
+  m.rotation.x = -Math.PI / 2; m.position.set(s * 6.5, 0.02, -100); scene.add(m);
+});
+
+// buildings
+const WALLS = [0xd9663f, 0x1B9AAA, 0xF4E1C1, 0xE8A33D, 0xE76F8F, 0x6D9F71, 0xB2502E];
+const AWN = [0xD7263D, 0xF2C14E, 0x3B7A3A, 0x6D28D9, 0x1B9AAA];
+const scenery = [];
+function building(side) {
+  const g = new THREE.Group();
+  const h = 4 + Math.random() * 7, w = 5;
+  g.add(at(box(w, h, 7, WALLS[Math.random() * WALLS.length | 0]), 0, h / 2, 0));
+  const face = -side * (w / 2 + 0.01);
+  g.add(at(box(0.1, 2, 1.4, 0x2b1a12), face, 1, 0));
+  const aw = box(1.2, 0.18, 6, AWN[Math.random() * AWN.length | 0]); aw.rotation.z = side * 0.35; g.add(at(aw, face - side * 0.5, 2.6, 0));
+  for (let r = 0; r < Math.floor((h - 3) / 1.8); r++)
+    for (const z of [-2.2, 2.2]) g.add(at(box(0.1, 1, 1.1, 0xffe9b0), face, 3.8 + r * 1.8, z));
+  g.position.x = side * (8.5 + w / 2);
+  return g;
+}
+for (let i = 0; i < 14; i++) for (const s of [-1, 1]) { const b = building(s); b.position.z = 10 - i * 8; scene.add(b); scenery.push(b); }
+// festival flags across the street
+const FLAGC = [0xD7263D, 0xF2C14E, 0x1B9AAA, 0x6D28D9, 0x3B7A3A, 0xE76F8F];
+for (let i = 0; i < 6; i++) {
+  const g = new THREE.Group();
+  g.add(at(box(17, 0.04, 0.04, 0x2b1a12), 0, 6.2, 0));
+  for (let k = 0; k < 13; k++) {
+    const f = new THREE.Mesh(G('flag', () => new THREE.ConeGeometry(0.32, 0.7, 3)), mat(FLAGC[k % FLAGC.length]));
+    f.rotation.x = Math.PI; f.position.set(-7.8 + k * 1.3, 5.8 - Math.sin(k / 12 * Math.PI) * 0.6, 0); g.add(f);
+  }
+  g.position.z = -i * 19; g.userData.flag = true; scene.add(g); scenery.push(g);
+}
+
+// ---------- the player: a sauce bottle with legs ----------
+const player = new THREE.Group(); scene.add(player);
+let parts = {}, bodyMat;
+function makeBottle(s, own) {
+  const g = new THREE.Group();
+  const bm = own ? new THREE.MeshPhongMaterial({ color: s.body, flatShading: true, shininess: 70 }) : mat(s.body);
+  const part = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+  part(G('pb', () => new THREE.CylinderGeometry(.45, .45, 1.1, 16)), bm, 0, .95, 0);
+  part(G('ps', () => new THREE.CylinderGeometry(.16, .45, .35, 16)), bm, 0, 1.675, 0);
+  part(G('pn', () => new THREE.CylinderGeometry(.15, .15, .45, 12)), bm, 0, 2.07, 0);
+  part(G('pc', () => new THREE.CylinderGeometry(.19, .19, .24, 12)), mat(s.cap), 0, 2.4, 0);
+  part(G('pl', () => new THREE.CylinderGeometry(.463, .463, .5, 16)), mat(0xFFF6E9), 0, .9, 0);
+  part(G('pt', () => new THREE.CylinderGeometry(.466, .466, .1, 16)), mat(0xD7263D), 0, 1.1, 0);
+  for (const x of [-.16, .16]) {
+    part(G('ew', () => new THREE.SphereGeometry(.1, 10, 8)), mat(0xffffff), x, 1.32, .4);
+    part(G('ep', () => new THREE.SphereGeometry(.05, 8, 6)), mat(0x111111), x, 1.32, .49);
+  }
+  part(G('mo', () => new THREE.BoxGeometry(.2, .04, .04)), mat(0x1C1410), 0, .8, .46);
+  const legs = [], arms = [];
+  for (const x of [-.18, .18]) {
+    const leg = new THREE.Group(); leg.position.set(x, .42, 0);
+    leg.add(at(box(.14, .4, .14, 0x1C1410), 0, -.2, 0)); leg.add(at(box(.2, .1, .3, 0xffffff), 0, -.38, .06));
+    g.add(leg); legs.push(leg);
+    const arm = new THREE.Group(); arm.position.set(x * 2.8, 1.2, 0);
+    arm.add(at(box(.1, .45, .1, 0x1C1410), 0, -.22, 0)); arm.add(at(sph(.08, 0xffffff), 0, -.46, 0));
+    g.add(arm); arms.push(arm);
+  }
+  return { g, legs, arms, bm };
+}
+function buildPlayer() {
+  while (player.children.length) player.remove(player.children[0]);
+  const b = makeBottle(SAUCES[pick], true);
+  b.g.rotation.y = Math.PI; // face away from camera
+  player.add(b.g); parts = b; bodyMat = b.bm;
+  player.add(shield); player.add(blob);
+}
+const shield = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 12), new THREE.MeshBasicMaterial({ color: 0xF2C14E, transparent: true, opacity: .28 }));
+shield.position.y = 1.25; shield.visible = false;
+const blob = new THREE.Mesh(new THREE.CircleGeometry(.55, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .28 }));
+blob.rotation.x = -Math.PI / 2; blob.position.y = .03;
+buildPlayer();
+
+// ---------- world objects ----------
+const LANES = [-2.4, 0, 2.4];
+const signTex = canvasTex(256, 96, (g, w, h) => {
+  g.fillStyle = '#F2C14E'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1C1410'; for (let i = -2; i < 12; i++) { g.save(); g.translate(i * 28, 0); g.transform(1, 0, -.6, 1, 0, 0); g.fillRect(0, 0, 12, 14); g.fillRect(0, 82, 12, 14); g.restore(); }
+  g.font = 'bold 46px Impact, Anton, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DUCK!', w / 2, h / 2 + 2);
+});
+const signMat = new THREE.MeshLambertMaterial({ map: signTex });
+const TRUCKS = [0x1B9AAA, 0xD7263D, 0x3B7A3A, 0xE8A33D, 0x6D28D9];
+function makeObstacle(type) {
+  const g = new THREE.Group(); let z0, z1;
+  if (type === 'low') {
+    g.add(at(box(2, .32, .25, 0xD7263D), 0, .78, 0)); g.add(at(box(2, .22, .25, 0xffffff), 0, .45, 0));
+    for (const x of [-.85, .85]) g.add(at(box(.14, .92, .3, 0x2b1a12), x, .46, 0));
+    z0 = -.25; z1 = .25;
+  } else if (type === 'high') {
+    for (const x of [-1.05, 1.05]) g.add(at(cyl(.08, .08, 2.6, 0x2b1a12, 8), x, 1.3, 0));
+    const s = new THREE.Mesh(G('sign', () => new THREE.BoxGeometry(2.2, .8, .12)), signMat); s.position.y = 2.05; g.add(s);
+    z0 = -.2; z1 = .2;
+  } else {
+    const c = TRUCKS[Math.random() * TRUCKS.length | 0];
+    g.add(at(box(2.1, 2.3, 6, c), 0, 1.65, 0));
+    g.add(at(box(2.12, .25, 6.02, 0xffffff), 0, 1.2, 0));
+    g.add(at(box(2, 1.7, 1.5, c), 0, 1.35, 3.75));
+    g.add(at(box(1.7, .7, .05, 0xbfe6f2), 0, 1.75, 4.51));
+    g.add(at(box(2.2, .3, .4, 0x333333), 0, .55, 4.4));
+    for (const x of [-1.06, 1.06]) g.add(at(box(.05, .9, 2.6, 0xffe9b0), x, 2.05, -.4));
+    for (const x of [-1, 1]) for (const z of [-2, 3.6]) { const w = cyl(.42, .42, .3, 0x1C1410, 12); w.rotation.z = Math.PI / 2; g.add(at(w, x, .42, z)); }
+    z0 = -3; z1 = 4.5;
+  }
+  return { mesh: g, type, z0, z1 };
+}
+function makePepper() {
+  const g = new THREE.Group();
+  const b = sph(.22, 0xD7263D); b.scale.set(1, 1, 2.1); g.add(b);
+  const st = cyl(.04, .06, .25, 0x3B7A3A, 6); st.rotation.x = Math.PI / 2; st.position.z = -.5; g.add(st);
+  g.rotation.y = Math.random() * 6;
+  return g;
+}
+function makePower(i) {
+  const g = new THREE.Group();
+  const b = makeBottle(SAUCES[i], false).g; b.scale.setScalar(.55); g.add(b);
+  const ring = new THREE.Mesh(G('ring', () => new THREE.TorusGeometry(.75, .07, 8, 24)), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  ring.position.y = .7; g.add(ring);
+  return g;
+}
+
+let obstacles = [], peppers = [], powers = [];
+function clearWorld() {
+  [...obstacles, ...peppers, ...powers].forEach(o => scene.remove(o.mesh));
+  obstacles = []; peppers = []; powers = [];
+}
+const SPAWN_Z = -110;
+function spawnRow() {
+  const lanes = [0, 1, 2].sort(() => Math.random() - .5);
+  const n = Math.random() < .45 ? 1 : 2;
+  const blocked = lanes.slice(0, n), free = lanes.slice(n);
+  for (const l of blocked) {
+    const r = Math.random(), type = r < .38 ? 'truck' : r < .7 ? 'low' : 'high';
+    const o = makeObstacle(type); o.mesh.position.set(LANES[l], 0, SPAWN_Z); scene.add(o.mesh); obstacles.push(o);
+    if (type === 'low' && Math.random() < .5)
+      for (let k = -2; k <= 2; k++) addPepper(LANES[l], 1.1 + 1.5 * (1 - (k / 2.4) ** 2), SPAWN_Z + k * 1.6);
+  }
+  const fl = free[Math.random() * free.length | 0];
+  if (Math.random() < .09) {
+    const pi = Math.random() * 4 | 0, m = makePower(pi);
+    m.position.set(LANES[fl], .4, SPAWN_Z - 6); scene.add(m); powers.push({ mesh: m, kind: pi });
+  } else if (Math.random() < .75) {
+    for (let k = 0; k < 6; k++) addPepper(LANES[fl], .8, SPAWN_Z + 4 - k * 2.2);
+  }
+}
+function addPepper(x, y, z) { const m = makePepper(); m.position.set(x, y, z); scene.add(m); peppers.push({ mesh: m }); }
+
+// ---------- sound ----------
+let ac = null, muted = false;
+try { muted = localStorage.getItem('hsr-mute') === '1'; } catch (e) {}
+const setMuteIcon = () => { $('mute').textContent = muted ? '×' : '♪'; $('mute').setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off'); };
+setMuteIcon();
+function beep(f, d = .08, type = 'square', vol = .06, slide = 0) {
+  if (muted || !ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+}
+
+// ---------- game state ----------
+let state = 'menu', time = 0, speed = 14, dist = 0, score = 0, pepCount = 0, nextRow = 30;
+let lane = 1, px = 0, py = 0, vy = 0, slideT = 0, power = null, powerT = 0, shieldOn = false, shownScore = -1;
+const POW_TIME = [12, 9, 9, 6];
+function resetGame() {
+  clearWorld(); time = 0; speed = 14; dist = 0; score = 0; pepCount = 0; nextRow = 22;
+  lane = 1; px = 0; py = 0; vy = 0; slideT = 0; setPower(null); shownScore = -1;
+  $('peps').textContent = '0';
+  lastCounts = [0, 0, 0];
+  for (let z = -40; z > SPAWN_Z; z -= 24) { spawnRow(); shiftNew(z - SPAWN_Z); }
+}
+// move the newest row forward so the street starts filled
+let lastCounts = [0, 0, 0];
+function shiftNew(dz) {
+  [obstacles, peppers, powers].forEach((l, i) => { for (let k = lastCounts[i]; k < l.length; k++) l[k].mesh.position.z += dz; lastCounts[i] = l.length; });
+}
+function setPower(p) {
+  power = p; shieldOn = p === 0;
+  shield.visible = shieldOn;
+  if (bodyMat) bodyMat.emissive.setHex(p === 3 ? 0x8a1a00 : 0x000000);
+  if (p === null) { $('power').style.display = 'none'; return; }
+  powerT = POW_TIME[p];
+  $('pname').textContent = SAUCES[p].power;
+  $('pbar').style.background = p === 3 ? '#ff5a2a' : SAUCES[p].hex;
+  $('power').style.display = 'block';
+}
+function startGame() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (ac && ac.state === 'suspended') ac.resume();
+  resetGame();
+  state = 'play';
+  $('menu').hidden = true; $('over').hidden = true; $('paused').hidden = true; $('hud').hidden = false;
+  beep(523, .1); setTimeout(() => beep(784, .15), 110);
+}
+function gameOver() {
+  state = 'over';
+  beep(220, .5, 'sawtooth', .08, 60);
+  const s = Math.floor(score);
+  if (s > best) { best = s; try { localStorage.setItem('hsr-best', best); } catch (e) {} $('otitle').textContent = 'New best!'; }
+  else $('otitle').textContent = 'Crashed!';
+  $('fscore').textContent = s; $('fbest').textContent = best; $('fpeps').textContent = pepCount;
+  if (prof) { prof.credits += pepCount; saveProf(); showWho(); $('earned').textContent = `+${pepCount} pepper credits · you have ${prof.credits}`; }
+  $('power').style.display = 'none';
+  setTimeout(() => { $('over').hidden = false; $('again').focus(); }, 500);
+}
+function pauseGame() { if (state !== 'play') return; state = 'pause'; $('paused').hidden = false; $('resume').focus(); }
+function resumeGame() { if (state !== 'pause') return; state = 'play'; $('paused').hidden = true; last = performance.now(); }
+function toMenu() { state = 'menu'; clearWorld(); setPower(null); $('paused').hidden = true; $('over').hidden = true; $('hud').hidden = true; $('menu').hidden = false; showWho(); px = 0; lane = 1; py = 0; }
+
+// ---------- input ----------
+function act(a) {
+  if (state !== 'play') return;
+  if (a === 'left' && lane > 0) { lane--; beep(330, .05); }
+  else if (a === 'right' && lane < 2) { lane++; beep(330, .05); }
+  else if (a === 'up' && py < .05) { vy = power === 2 ? 16 : 11; slideT = 0; beep(440, .12, 'square', .05, 880); }
+  else if (a === 'down') { if (py > .05) vy = -22; slideT = .75; beep(200, .1, 'triangle', .06, 120); }
+}
+const KEYS = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', w: 'up', W: 'up', ' ': 'up', ArrowDown: 'down', s: 'down', S: 'down' };
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (KEYS[e.key] && state === 'play') { e.preventDefault(); act(KEYS[e.key]); }
+  else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { state === 'play' ? pauseGame() : resumeGame(); }
+  else if (e.key === 'Enter' && state === 'menu' && prof && !$('menu').hidden) startGame();
+});
+let tx = 0, ty = 0, tracking = false;
+window.addEventListener('touchstart', e => { if (e.target.closest('button,input,form,.card')) return; const t = e.touches[0]; tx = t.clientX; ty = t.clientY; tracking = true; }, { passive: true });
+window.addEventListener('touchmove', e => { if (state === 'play') e.preventDefault(); }, { passive: false });
+window.addEventListener('touchend', e => {
+  if (!tracking) return; tracking = false;
+  const t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 25) return;
+  act(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+});
+$('play').addEventListener('click', () => { if (!prof) { $('menu').hidden = true; $('signup').hidden = false; $('nick').focus(); } else startGame(); });
+$('again').addEventListener('click', startGame);
+$('change').addEventListener('click', toMenu);
+$('quit').addEventListener('click', toMenu);
+$('resume').addEventListener('click', resumeGame);
+$('pause').addEventListener('click', () => state === 'play' ? pauseGame() : resumeGame());
+$('mute').addEventListener('click', () => { muted = !muted; setMuteIcon(); try { localStorage.setItem('hsr-mute', muted ? '1' : '0'); } catch (e) {} });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+window.addEventListener('blur', pauseGame);
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  const portrait = w / h < 0.85;
+  camera.fov = portrait ? 74 : 60;
+  camera.userData.back = portrait ? 9.5 : 7.5;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize); resize();
+
+function flash() { const f = $('flash'); f.style.transition = 'none'; f.style.opacity = '.7'; requestAnimationFrame(() => { f.style.transition = ''; f.style.opacity = '0'; }); }
+
+// ---------- main loop ----------
+let last = performance.now(), anim = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = Math.min(.05, (now - last) / 1000); last = now;
+  const playing = state === 'play';
+  if (state === 'pause') dt = 0;
+  anim += dt;
+  const sp = playing ? speed * (power === 3 ? 1.35 : 1) : (state === 'menu' ? 8 : 0);
+  const move = sp * dt;
+
+  if (playing) {
+    time += dt;
+    speed = 14 + Math.min(20, time * .33);
+    dist += move;
+    score += move * .5 * (power === 3 ? 2 : 1);
+    nextRow -= move;
+    if (nextRow <= 0) { spawnRow(); nextRow = 26 - Math.min(10, time * .15) + Math.random() * 4; }
+    if (power !== null) {
+      powerT -= dt;
+      $('pbar').style.width = Math.max(0, powerT / POW_TIME[power] * 100) + '%';
+      if (powerT <= 0) setPower(null);
+    }
+  }
+
+  // scroll textures and scenery
+  roadTex.offset.y += move / 5; walkTex.offset.y += move / 3;
+  for (const s of scenery) { s.position.z += move; if (s.position.z > 18) s.position.z -= s.userData.flag ? 114 : 112; }
+
+  // player physics
+  px += (LANES[lane] - px) * Math.min(1, dt * 14);
+  vy -= 34 * dt; py += vy * dt; if (py < 0) { py = 0; vy = 0; }
+  if (slideT > 0) slideT -= dt;
+  const sliding = slideT > 0 && py < .1;
+  player.position.set(px, py, 0);
+  player.rotation.z = (LANES[lane] - px) * -.15;
+  const sq = sliding ? .45 : 1;
+  parts.g.scale.y += (sq - parts.g.scale.y) * Math.min(1, dt * 20);
+  parts.g.rotation.x = sliding ? -.5 : 0;
+  const run = Math.sin(anim * (sp ? 16 : 4)) * (py > .05 ? .2 : .8);
+  parts.legs[0].rotation.x = run; parts.legs[1].rotation.x = -run;
+  parts.arms[0].rotation.x = -run; parts.arms[1].rotation.x = run;
+  parts.g.position.y = py > .05 ? 0 : Math.abs(Math.sin(anim * 16)) * .08 * (sp ? 1 : 0);
+  blob.position.y = .03 - py; blob.scale.setScalar(Math.max(.4, 1 - py * .2));
+  shield.rotation.y += dt * 2;
+
+  // camera
+  const back = camera.userData.back || 7.5;
+  camera.position.x += (px * .55 - camera.position.x) * Math.min(1, dt * 6);
+  camera.position.y = 4.4 + py * .25; camera.position.z = back;
+  camera.lookAt(camera.position.x * .6, 1.2 + py * .2, -8);
+
+  if (playing) {
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const o = obstacles[i]; o.mesh.position.z += move;
+      const z = o.mesh.position.z;
+      if (z - 6 > 12) { scene.remove(o.mesh); obstacles.splice(i, 1); continue; }
+      if (o.done) continue;
+      const dx = Math.abs(o.mesh.position.x - px);
+      if (dx < 1.2 && z + o.z0 < .4 && z + o.z1 > -.4) {
+        const hit = o.type === 'truck' ? py < 2.75 : o.type === 'low' ? py < .8 : !sliding;
+        if (!hit) continue;
+        o.done = true;
+        if (power === 3) { scene.remove(o.mesh); obstacles.splice(i, 1); score += 25; beep(150, .2, 'sawtooth', .08, 60); flash(); }
+        else if (shieldOn) { setPower(null); beep(660, .25, 'triangle', .08, 220); flash(); }
+        else { gameOver(); break; }
+      }
+    }
+    for (let i = peppers.length - 1; i >= 0; i--) {
+      const p = peppers[i], m = p.mesh; m.position.z += move; m.rotation.y += dt * 3;
+      if (power === 1 && m.position.z > -26 && m.position.z < 1) {
+        m.position.x += (px - m.position.x) * Math.min(1, dt * 8); m.position.y += (py + 1 - m.position.y) * Math.min(1, dt * 8);
+      }
+      if (m.position.z > 10) { scene.remove(m); peppers.splice(i, 1); continue; }
+      if (Math.abs(m.position.x - px) < 1 && Math.abs(m.position.z) < .9 && Math.abs(m.position.y - (py + 1)) < 1.3) {
+        scene.remove(m); peppers.splice(i, 1); pepCount++; score += 10;
+        $('peps').textContent = pepCount; beep(988, .06, 'square', .04, 1318);
+      }
+    }
+    for (let i = powers.length - 1; i >= 0; i--) {
+      const p = powers[i], m = p.mesh; m.position.z += move; m.rotation.y += dt * 2.5; m.position.y = .4 + Math.sin(anim * 4) * .15;
+      if (m.position.z > 10) { scene.remove(m); powers.splice(i, 1); continue; }
+      if (Math.abs(m.position.x - px) < 1.1 && Math.abs(m.position.z) < 1 && py < 2.2) {
+        scene.remove(m); powers.splice(i, 1); setPower(p.kind); flash();
+        beep(523, .1); setTimeout(() => beep(659, .1), 90); setTimeout(() => beep(1046, .18), 180);
+      }
+    }
+    const s = Math.floor(score);
+    if (s !== shownScore) { shownScore = s; $('score').textContent = s; }
+  }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
