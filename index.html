@@ -293,8 +293,8 @@ input.t::placeholder{color:#a98d78}
     <p class="note" id="sNote" style="text-align:left;margin-top:0"></p>
     <details class="tgive" id="acctBox">
       <summary>👤 Player accounts</summary>
-      <b style="display:block;margin-top:8px">All players online</b>
-      <p class="note" id="onlineNote" style="text-align:left;margin:4px 0">Everyone who has finished a run while logged in, on any phone.</p>
+      <b style="display:block;margin-top:8px">All accounts</b>
+      <p class="note" id="onlineNote" style="text-align:left;margin:4px 0">Every account made on any phone.</p>
       <div class="accts" id="onlineList"></div>
       <b style="display:block;margin-top:14px">Accounts on this device</b>
       <p class="note" style="text-align:left;margin:6px 0">Passwords are scrambled when they're saved, so nobody can read them, not even sellers. If a player forgets theirs, set a new one here and tell them.</p>
@@ -452,6 +452,7 @@ $('sform').addEventListener('submit', async e => {
   busy = false;
   profKey = key; prof = accounts[key];
   try { localStorage.setItem(SES, key); } catch (e) {}
+  registerAccount(key, prof);
   saveProf(); showWho();
   $('signup').hidden = true;
   if (owed) return giveApology();
@@ -685,36 +686,50 @@ $('openBoard').addEventListener('click', () => openBoard('menu'));
 $('overBoard').addEventListener('click', () => openBoard('over'));
 $('lbDist').addEventListener('click', () => { lbField = 'dist'; renderBoard(); });
 $('lbPeps').addEventListener('click', () => { lbField = 'peps'; renderBoard(); });
+Object.entries(accounts).forEach(([k, a]) => registerAccount(k, a));
 $('lbBack').addEventListener('click', () => { $('board').hidden = true; $(lbBack).hidden = false; });
 
-// seller: every player saved in Firebase (from the leaderboard)
-async function fetchAllPlayers() {
+// seller: every account ever made (saved to Firebase when someone signs up or logs in)
+function registerAccount(key, a) {
+  if (!LB_ON || !a) return;
+  const flag = 'hsr-reg-' + lbId(key);
+  try { if (localStorage.getItem(flag)) return; } catch (e) {}
+  // create-only: never overwrites an account that's already listed
+  fetch(`${LB_URL}/accounts/${lbId(key)}?key=${LB.apiKey}&currentDocument.exists=false`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { name: { stringValue: String(a.name).slice(0, 16) }, made: { integerValue: String(a.made || Date.now()) } } }) })
+    .then(r => { if (r.ok || r.status === 400 || r.status === 409) try { localStorage.setItem(flag, '1'); } catch (e) {} }).catch(() => {});
+}
+async function listAll(coll) {
   let out = [], tok = '';
   for (let i = 0; i < 20; i++) {
-    const r = await fetch(`${LB_URL}/players?pageSize=300&key=${LB.apiKey}${tok ? '&pageToken=' + encodeURIComponent(tok) : ''}`);
-    if (!r.ok) throw new Error('players ' + r.status);
+    const r = await fetch(`${LB_URL}/${coll}?pageSize=300&key=${LB.apiKey}${tok ? '&pageToken=' + encodeURIComponent(tok) : ''}`);
+    if (!r.ok) throw new Error(coll + ' ' + r.status);
     const j = await r.json();
-    out = out.concat((j.documents || []).map(d => ({ name: d.fields.name ? d.fields.name.stringValue : '?', dist: intOf(d.fields.dist), peps: intOf(d.fields.peps), at: intOf(d.fields.at) })));
+    out = out.concat((j.documents || []).map(d => ({ id: d.name.split('/').pop(), f: d.fields || {} })));
     if (!j.nextPageToken) break; tok = j.nextPageToken;
   }
-  return out.sort((a, b) => b.at - a.at);
+  return out;
 }
 async function renderOnline() {
-  if (!LB_ON) { $('onlineList').innerHTML = ''; $('onlineNote').textContent = 'Turn on Firebase to see players from every phone.'; return; }
+  if (!LB_ON) { $('onlineList').innerHTML = ''; $('onlineNote').textContent = 'Turn on Firebase to see accounts from every phone.'; return; }
   $('onlineList').innerHTML = '<p class="note">Loading…</p>';
   try {
-    const all = await fetchAllPlayers();
-    $('onlineNote').textContent = `${all.length} player${all.length === 1 ? '' : 's'} on any phone, newest first. Credits, coupons and passwords stay on each player's own phone.`;
-    $('onlineList').innerHTML = all.length ? all.map(x => `<div class="acct"><b>${esc(x.name)}</b><span></span><small>best ${x.dist.toLocaleString()} m · ${x.peps.toLocaleString()} peppers · last played ${x.at ? new Date(x.at).toLocaleDateString() : '?'}</small></div>`).join('')
-      : '<p class="note">No players yet.</p>';
-  } catch (e) { $('onlineList').innerHTML = '<p class="note">Can\'t reach Firebase right now. Check your internet.</p>'; }
+    const [accs, plays] = await Promise.all([listAll('accounts'), listAll('players').catch(() => [])]);
+    const m = new Map();
+    for (const a of accs) m.set(a.id, { name: a.f.name ? a.f.name.stringValue : a.id, made: intOf(a.f.made), dist: 0, peps: 0 });
+    for (const p of plays) { const x = m.get(p.id) || { name: p.f.name ? p.f.name.stringValue : p.id, made: 0 }; x.dist = intOf(p.f.dist); x.peps = intOf(p.f.peps); m.set(p.id, x); }
+    const all = [...m.values()].sort((a, b) => (b.made || 0) - (a.made || 0));
+    $('onlineNote').textContent = `${all.length} account${all.length === 1 ? '' : 's'} total, newest first. Credits, coupons and passwords stay on each player's own phone.`;
+    $('onlineList').innerHTML = all.length ? all.map(x => `<div class="acct"><b>${esc(x.name)}</b><span></span><small>${x.made ? 'joined ' + new Date(x.made).toLocaleDateString() + ' · ' : ''}${x.dist ? 'best ' + x.dist.toLocaleString() + ' m · ' + x.peps.toLocaleString() + ' peppers' : 'no runs yet'}</small></div>`).join('')
+      : '<p class="note">No accounts yet.</p>';
+  } catch (e) { $('onlineList').innerHTML = '<p class="note">Can\'t reach Firebase right now. Make sure the new rules are published.</p>'; }
 }
 // seller: list accounts on this device + reset password
 function renderAccts() {
   const list = Object.entries(accounts);
   $('acctList').innerHTML = list.length ? list.map(([k, a]) => `<div class="acct"><b>${esc(a.name)}</b><button type="button" class="chip sm" data-rp="${esc(k)}">Reset password</button>
     <small>${(a.credits || 0).toLocaleString()} credits · ${(a.coupons || []).filter(c => !c.used).length} coupons · best ${(a.bestDist || 0).toLocaleString()} m</small>
-    <div class="rp" id="rp-${esc(k)}" hidden><input class="t" type="text" placeholder="New password (6+ letters)" autocomplete="off"><button type="button" class="chip sm" data-save="${esc(k)}">Save</button></div></div>`).join('')
+    <div class="rp" id="rp-${esc(k)}" hidden><input class="t" type="text" placeholder="New password (4+ characters)" autocomplete="off"><button type="button" class="chip sm" data-save="${esc(k)}">Save</button></div></div>`).join('')
     : '<p class="note">No players have signed up on this device yet.</p>';
 }
 $('acctList').addEventListener('click', async e => {
@@ -722,7 +737,7 @@ $('acctList').addEventListener('click', async e => {
   if (b.dataset.rp) { const box = document.getElementById('rp-' + b.dataset.rp); box.hidden = !box.hidden; if (!box.hidden) box.querySelector('input').focus(); return; }
   if (b.dataset.save) {
     const k = b.dataset.save, a = accounts[k], inp = document.getElementById('rp-' + k).querySelector('input');
-    if (!a) return; if (inp.value.length < 6) { inp.value = ''; inp.placeholder = 'Needs 6+ characters'; return; }
+    if (!a) return; if (inp.value.length < 4) { inp.value = ''; inp.placeholder = 'Needs 4+ characters'; return; }
     a.salt = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, '0')).join('');
     a.hash = await hashPw(a.salt, inp.value); inp.value = '';
     try { localStorage.setItem(ACC, JSON.stringify(accounts)); } catch (e2) {}
