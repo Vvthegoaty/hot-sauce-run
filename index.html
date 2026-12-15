@@ -39,6 +39,7 @@ body{font:16px/1.45 Inter,system-ui,sans-serif;color:var(--ink)}
 #hint{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(22,10,8,.66);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:10px 18px;font-weight:700;font-size:14px;white-space:nowrap;transition:opacity .6s;pointer-events:none}
 #count{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font:400 clamp(90px,22vw,190px)/1 'Lilita One',Impact,sans-serif;color:#fff;text-shadow:0 8px 0 rgba(120,20,10,.55),0 0 40px rgba(255,140,40,.7)}
 #count[hidden]{display:none}
+#savedWrap[hidden]{display:none}
 #count span{animation:pop .55s ease-out}
 @keyframes pop{from{transform:scale(1.8);opacity:0}to{transform:scale(1);opacity:1}}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .3s}
@@ -216,6 +217,7 @@ input.t::placeholder{color:#a98d78}
       <input class="t" id="nick" maxlength="14" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Like SpicyVic">
       <label class="f" for="pw">Password</label>
       <div class="pwrow"><input class="t" id="pw" type="password" maxlength="40" autocomplete="new-password"><button type="button" class="show" id="pwShow" aria-label="Show password">Show</button></div>
+      <div id="savedWrap" hidden><span class="f" style="display:block">Accounts on this phone (tap yours)</span><div id="savedList" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px"></div></div>
       <div id="pw2wrap"><label class="f" for="pw2">Type the password again</label><input class="t" id="pw2" type="password" maxlength="40" autocomplete="new-password"></div>
       <div class="err" id="serr" aria-live="polite"></div>
       <button class="big wide" type="submit" id="asubmit">Sign up</button>
@@ -413,6 +415,9 @@ function setAuthMode(m) {
   authMode = m;
   $('tabUp').setAttribute('aria-pressed', m === 'up'); $('tabIn').setAttribute('aria-pressed', m === 'in');
   $('atitle').textContent = m === 'up' ? 'Create your account' : 'Welcome back';
+  const names = Object.values(accounts).map(a => a.name);
+  $('savedWrap').hidden = m !== 'in' || !names.length;
+  $('savedList').innerHTML = names.map(n => `<button type="button" class="chip sm" data-nm="${esc(n)}">${esc(n)}</button>`).join('');
   $('asubmit').textContent = m === 'up' ? 'Sign up' : 'Log in';
   $('pw2wrap').hidden = m !== 'up';
   $('pw').setAttribute('autocomplete', m === 'up' ? 'new-password' : 'current-password');
@@ -425,6 +430,7 @@ function openAuth(next) {
   $('signup').hidden = false; $('nick').focus();
 }
 $('tabUp').addEventListener('click', () => setAuthMode('up'));
+$('savedList').addEventListener('click', e => { const b = e.target.closest('[data-nm]'); if (b) { $('nick').value = b.dataset.nm; $('pw').focus(); } });
 $('tabIn').addEventListener('click', () => setAuthMode('in'));
 $('pwShow').addEventListener('click', () => { const v = $('pw').type === 'password'; $('pw').type = v ? 'text' : 'password'; $('pw2').type = $('pw').type; $('pwShow').textContent = v ? 'Hide' : 'Show'; });
 $('aback').addEventListener('click', () => { $('signup').hidden = true; $('menu').hidden = false; });
